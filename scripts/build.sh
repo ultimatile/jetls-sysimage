@@ -57,6 +57,17 @@ cp "$SRC_DIR/Project.toml" "$SRC_DIR/Manifest.toml" "$SNAP_DIR/"
 # Pkg re-resolving upstream's environment.
 PC_ENV="$WORK/pc-env"
 
+# Compile the sysimage with a single image-compilation thread. Julia defaults
+# JULIA_IMAGE_THREADS to half the logical cores, i.e. 2 on the 4-core
+# ubuntu-latest and windows-latest runners, and peak memory grows with it:
+# for JETLS.jl 2026-12-03 the linux build passed 12G within minutes on 2
+# threads and peaked near 10G on 1. The 16G linux runner has only a fixed 3G
+# swap, and release builds on 2 threads ended with the runner losing contact
+# and the job log lost. macOS (3 cores) already compiles on 1 thread; Windows
+# got through 2 threads by growing its page file. One thread trades a longer
+# compile for headroom on every platform.
+export JULIA_IMAGE_THREADS=1
+
 julia --startup-file=no --project="$PC_ENV" -e "
 using Pkg
 Pkg.add(\"PackageCompiler\")
